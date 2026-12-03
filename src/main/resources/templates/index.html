@@ -18,9 +18,43 @@
         .page-title { font-size: 18px; font-weight: 600; margin: 0 20px 0 0; color: #1f2d3d; }
 
         /* Блок серого фильтра под шапкой */
-        .filter-bar { background: #f8fafc; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-bottom: 1px solid #e2e8f0; }
-        .filter-group { display: flex; align-items: center; gap: 5px; }
+        .filter-bar {
+            background: #f8fafc;
+            padding: 12px 20px;
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .filter-group {
+            display: block;
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+        }
         .filter-group label { color: #606266; font-weight: 500; }
+
+        #filterForm {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px 24px !important;
+            width: 100% !important;
+            box-sizing: border-box;
+        }
+
+        #filterForm > div {
+            min-width: 0;
+            flex-shrink: 1;
+        }
+
+        #nomSearchContainer {
+            max-width: 100%;
+            box-sizing: border-box;
+        }
 
         /* Стили элементов управления */
         input, select { padding: 6px 10px; border: 1px solid #dcdfe6; border-radius: 3px; font-size: 13px; background: white; outline: none; }
@@ -57,9 +91,13 @@
 <body>
 
 <!-- Синий верхний бар -->
-<div class="navbar-ms" style="background-color: #2c3e50; height: 45px; display: flex; align-items: center; padding: 0 20px; color: white;">
-    <a th:href="@{/}" style="font-weight: bold; font-size: 15px; margin-right: 30px; letter-spacing: 0.5px; color: white; text-decoration: none;">МойСчёт</a>
-    <div style="padding: 0 15px; font-weight: bold; border-bottom: 3px solid #007bff; height: 100%; display: flex; align-items: center; color: white;">Продажи</div>
+<div class="navbar-ms"
+     style="background-color: #2c3e50; height: 45px; display: flex; align-items: center; padding: 0 20px; color: white;">
+    <a th:href="@{/}"
+       style="font-weight: bold; font-size: 15px; margin-right: 30px; letter-spacing: 0.5px; color: white; text-decoration: none;">МойСчёт</a>
+    <div style="padding: 0 15px; font-weight: bold; border-bottom: 3px solid #007bff; height: 100%; display: flex; align-items: center; color: white;">
+        Продажи
+    </div>
     <a th:href="@{/contractors}" style="color: #cbd5e0; text-decoration: none; padding: 0 15px; line-height: 45px;">Контрагенты</a>
     <a th:href="@{/nomenclatures}" style="color: #cbd5e0; text-decoration: none; padding: 0 15px; line-height: 45px;">Номенклатура</a>
     <a th:href="@{/organization/edit}" style="color: #cbd5e0; text-decoration: none; padding: 0 15px; margin-left: auto;
@@ -79,45 +117,88 @@
 
 <!-- Панель серого фильтра -->
 <div class="filter-bar">
-    <div class="filter-group">
-        <form th:action="@{/}" method="get" id="filterForm" class="mb-3" style="display: flex !important; flex-direction: row !important; align-items: center !important; gap: 15px !important; font-size: 13px; color: #333; width: auto; background: transparent;">
+    <div class="filter-group" style="width: 100%; flex: 1;">
+        <form th:action="@{/}" method="get" id="filterForm" class="mb-3"
+              style="display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: wrap !important; gap: 16px 24px !important; font-size: 13px; color: #333; width: 100% !important; background: transparent;">
 
-            <!-- 1. Фильтр по Номенклатуре (УВЕЛИЧИЛИ ОТСТУП СПРАВА ДО 30px) -->
-            <div style="display: inline-flex !important; align-items: center !important; gap: 4px !important; position: relative; margin-right: 30px !important;">
-                <span style="white-space: nowrap; color: #606266 !important;">Поиск по позиции:</span>
-                <input type="text" id="nomSearchInput" name="searchNom" th:value="${currentSearchNom}" placeholder="Введите наименование товара..." autocomplete="off" style="height: 26px !important; width: 220px !important; font-size: 13px !important; padding: 2px 6px !important; border: 1px solid #ccc !important; border-radius: 3px !important;" />
-                <div id="nomSuggestions" style="position: absolute; left: 125px; top: 100%; width: 220px; z-index: 9999; background: white; border: 1px solid #dcdfe6; border-radius: 4px; display: none; max-height: 200px; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"></div>
+            <!-- 1. Фильтр по Номенклатуре -->
+            <div style="display: inline-flex !important; align-items: flex-start !important; gap: 4px !important; position: relative;">
+                <span style="white-space: nowrap; color: #606266 !important; padding-top: 5px;">
+                Поиск по позиции:
+                </span>
+
+                <div style="position: relative; width: 280px;">
+
+                    <div id="nomSearchContainer"
+                         style="display: flex; align-items: center; gap: 5px; height: 30px; width: 100%; box-sizing: border-box; padding: 2px 6px; border: 1px solid #ccc; border-radius: 3px; background: white;">
+
+                        <span id="selectedNomenclatureBadge"
+                              style="display: none; flex-shrink: 0; padding: 3px 7px; background: #e5f3fb; border: 1px solid #b7d9ed; border-radius: 12px; color: #28658a; font-size: 12px; white-space: nowrap;">
+                            <span id="selectedNomenclatureCount"></span>
+                            <button type="button"
+                                    id="clearNomenclatureSelection"
+                                    title="Снять все выбранные позиции"
+                                    style="border: none; background: transparent; color: #28658a; font-weight: bold; cursor: pointer; padding: 0 0 0 3px;">
+                                ×
+                            </button>
+                        </span>
+
+                        <input type="text"
+                               id="nomSearchInput"
+                               placeholder="Введите наименование товара..."
+                               autocomplete="off"
+                               style="flex: 1; min-width: 0; height: 24px; border: none !important; outline: none; padding: 2px 0; font-size: 13px; background: transparent;"/>
+
+                    </div>
+
+                    <div id="nomSuggestions"
+                         style="position: absolute; left: 0; top: 100%; width: 100%; z-index: 9999; background: white; border: 1px solid #dcdfe6; border-radius: 4px; display: none; max-height: 300px; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                    </div>
+
+                    <div id="nomenclatureHiddenInputs"></div>
+                </div>
             </div>
 
-            <!-- 2. Фильтр по Контрагенту (УВЕЛИЧИЛИ ОТСТУП СПРАВА ДО 30px) -->
-            <div style="display: inline-flex !important; align-items: center !important; gap: 4px !important; margin-right: 30px !important;">
+            <!-- 2. Фильтр по Контрагенту -->
+            <div style="display: inline-flex !important; align-items: center !important; gap: 4px !important;">
                 <span style="white-space: nowrap; color: #606266 !important;">Контрагент:</span>
-                <select name="contractorId" id="contractorSelect" onchange="document.getElementById('filterForm').submit()" style="height: 26px !important; width: 150px !important; font-size: 13px !important; padding: 2px 6px !important; border: 1px solid #ccc !important; border-radius: 3px !important; background-color: #fff !important; appearance: select; -webkit-appearance: select;">
+                <select name="contractorId" id="contractorSelect"
+                        onchange="document.getElementById('filterForm').submit()"
+                        style="height: 26px !important; width: 150px !important; font-size: 13px !important; padding: 2px 6px !important; border: 1px solid #ccc !important; border-radius: 3px !important; background-color: #fff !important; appearance: select; -webkit-appearance: select;">
                     <option value="">Все контрагенты</option>
-                    <option th:each="c : ${contractors}" th:value="${c.id}" th:text="${c.name}" th:selected="${c.id == currentContractorId}"></option>
+                    <option th:each="c : ${contractors}" th:value="${c.id}" th:text="${c.name}"
+                            th:selected="${c.id == currentContractorId}"></option>
                 </select>
             </div>
 
             <!-- 3. Фильтр по периоду отгрузки -->
             <div style="display: inline-flex !important; align-items: center !important; gap: 4px !important;">
                 <span style="white-space: nowrap; color: #606266 !important;">Отгружено за период:</span>
-                <input type="date" name="startDate" th:value="${currentStartDate}" onchange="document.getElementById('filterForm').submit()" style="height: 26px !important; width: 130px !important; font-size: 13px !important; padding: 2px 4px !important; border: 1px solid #ccc !important; border-radius: 3px !important;" />
+                <input type="date" name="startDate" th:value="${currentStartDate}"
+                       onchange="document.getElementById('filterForm').submit()"
+                       style="height: 26px !important; width: 130px !important; font-size: 13px !important; padding: 2px 4px !important; border: 1px solid #ccc !important; border-radius: 3px !important;"/>
                 <span style="color: #606266;">—</span>
-                <input type="date" name="endDate" th:value="${currentEndDate}" onchange="document.getElementById('filterForm').submit()" style="height: 26px !important; width: 130px !important; font-size: 13px !important; padding: 2px 4px !important; border: 1px solid #ccc !important; border-radius: 3px !important;" />
+                <input type="date" name="endDate" th:value="${currentEndDate}"
+                       onchange="document.getElementById('filterForm').submit()"
+                       style="height: 26px !important; width: 130px !important; font-size: 13px !important; padding: 2px 4px !important; border: 1px solid #ccc !important; border-radius: 3px !important;"/>
             </div>
 
             <!-- 4. Кнопка Сбросить -->
-            <a th:href="@{/}" style="height: 26px !important; padding: 2px 10px !important; font-size: 12px !important; background-color: #fff !important; border: 1px solid #ccc !important; color: #333 !important; border-radius: 3px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; text-decoration: none !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 1px 1px rgba(0,0,0,.075) !important; white-space: nowrap !important; cursor: pointer; margin-right: 10px !important;">
+            <a th:href="@{/}"
+               style="height: 26px !important; padding: 2px 10px !important; font-size: 12px !important; background-color: #fff !important; border: 1px solid #ccc !important; color: #333 !important; border-radius: 3px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; text-decoration: none !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 1px 1px rgba(0,0,0,.075) !important; white-space: nowrap !important; cursor: pointer; margin-right: 10px !important;">
                 Сбросить
             </a>
 
             <!-- 5. Блок Итого -->
             <div style="display: inline-flex !important; align-items: center !important; font-size: 13px; color: #606266; background-color: #f8f9fa; padding: 4px 10px; border-radius: 3px; border: 1px solid #ccc; height: 26px !important; white-space: nowrap !important;">
                 <span>Итого:&nbsp;</span>
-                <span style="color: #333;" th:text="${totalFilteredSum != null ? #numbers.formatDecimal(totalFilteredSum, 1, 'WHITESPACE', 2, 'POINT') + ' руб.' : '0.00 руб.'}">0.00 руб.</span>
+                <span style="color: #333;"
+                      th:text="${totalFilteredSum != null ? #numbers.formatDecimal(totalFilteredSum, 1, 'WHITESPACE', 2, 'POINT') + ' руб.' : '0.00 руб.'}">0.00 руб.</span>
             </div>
         </form>
     </div>
+</div>
+
 <!-- Контейнер с таблицей документов -->
 <div class="table-responsive w-100" style="width: 100% !important;">
     <table id="invoiceTable">
@@ -135,7 +216,8 @@
         <!-- Строки счетов генерируются из базы данных PostgreSQL -->
         <tr th:each="inv : ${invoices}" class="invoice-row">
             <td>
-                <a th:href="@{'/invoice/edit/' + ${inv.id}}" th:text="${inv.invoiceNumber}" style="color: #007bff; text-decoration: none; font-weight: 600;"></a>
+                <a th:href="@{'/invoice/edit/' + ${inv.id}}" th:text="${inv.invoiceNumber}"
+                   style="color: #007bff; text-decoration: none; font-weight: 600;"></a>
             </td>
             <!-- Форматируем LocalDateTime в стандартный понятный вид -->
             <td th:text="${#temporals.format(inv.issueDate, 'dd.MM.yyyy')}">01.01.2026</td>
@@ -149,7 +231,7 @@
                        th:data-invoice-id="${inv?.id}"
                        onchange="updateShipmentDate(this)"
                        th:classappend="${inv?.shipmentDate != null} ? 'date-filled' : ''"
-                       class="form-control form-control-sm" style="width: 140px; display: inline-block;" />
+                       class="form-control form-control-sm" style="width: 140px; display: inline-block;"/>
             </td>
             <td class="cell-comment" th:text="${inv?.commentary}">Текст комментария</td>
 
@@ -164,7 +246,7 @@
     </table>
 </div>
 
-<script>
+<script th:inline="javascript">
     function updateShipmentDate(inputElement) {
         const invoiceId = inputElement.getAttribute('data-invoice-id');
         const newDate = inputElement.value;
@@ -201,101 +283,178 @@
         const input = document.getElementById('nomSearchInput');
         const dropdown = document.getElementById('nomSuggestions');
         const form = document.getElementById('filterForm');
-        let currentFocus = -1; // Индекс текущего выбранного элемента
+        const badge = document.getElementById('selectedNomenclatureBadge');
+        const badgeCount = document.getElementById('selectedNomenclatureCount');
+        const clearButton = document.getElementById('clearNomenclatureSelection');
+        const hiddenInputs = document.getElementById('nomenclatureHiddenInputs');
 
-        if (!input || !dropdown) return;
+        if (!input || !dropdown || !form || !badge || !badgeCount || !clearButton || !hiddenInputs) return;
 
+        // Restore positions selected before the page was reloaded
+        let selectedNomenclatures =
+            /*[[${selectedNomenclatures}]]*/ [];
+
+        if (!Array.isArray(selectedNomenclatures)) {
+            selectedNomenclatures = [];
+        }
+
+        let searchRequestNumber = 0;
+
+        // Update the selected count and hidden form parameters
+        function updateSelection() {
+            hiddenInputs.innerHTML = '';
+
+            selectedNomenclatures.forEach(item => {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = 'nomenclatureIds';
+                hidden.value = item.id;
+                hiddenInputs.appendChild(hidden);
+            });
+
+            const count = selectedNomenclatures.length;
+
+            badge.style.display = count > 0 ? 'inline-flex' : 'none';
+            badgeCount.textContent = 'Выбрано ' + count;
+        }
+
+        clearButton.addEventListener('click', () => {
+            selectedNomenclatures = [];
+            updateSelection();
+
+            // Refresh visible checkboxes without losing the current search
+            if (input.value.trim().length >= 2) {
+                input.dispatchEvent(new Event('input'));
+            }
+        });
+
+        // Build checkbox suggestions
+        function displaySuggestions(items) {
+            dropdown.innerHTML = '';
+
+            if (!items || items.length === 0) {
+                dropdown.style.display = 'block';
+
+                const empty = document.createElement('div');
+                empty.textContent = 'Ничего не найдено';
+                empty.style.cssText = 'padding:10px 12px;color:#909399;font-size:13px;';
+                dropdown.appendChild(empty);
+                return;
+            }
+
+            items.forEach(item => {
+                const row = document.createElement('label');
+                row.style.cssText =
+                    'display:flex;align-items:flex-start;gap:8px;padding:9px 10px;' +
+                    'cursor:pointer;font-size:13px;color:#303133;' +
+                    'border-bottom:1px solid #f2f6fc;';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.style.cssText =
+                    'margin:2px 0 0 0;flex-shrink:0;cursor:pointer;';
+
+                const existing = selectedNomenclatures.find(
+                    selected => String(selected.id) === String(item.id)
+                );
+
+                checkbox.checked = Boolean(existing);
+
+                const name = document.createElement('span');
+                name.textContent = item.name;
+                name.style.cssText = 'line-height:1.4;';
+
+                row.appendChild(checkbox);
+                row.appendChild(name);
+
+                checkbox.addEventListener('change', () => {
+                    if (checkbox.checked) {
+                        const alreadySelected = selectedNomenclatures.some(
+                            selected => String(selected.id) === String(item.id)
+                        );
+
+                        if (!alreadySelected) {
+                            selectedNomenclatures.push({
+                                id: item.id,
+                                name: item.name
+                                 });
+                            }
+                    } else {
+                        selectedNomenclatures = selectedNomenclatures.filter(
+                            selected => String(selected.id) !== String(item.id)
+                         );
+                    }
+
+                    updateSelection();
+                    input.focus();
+                });
+
+                row.addEventListener('mouseenter', () => {
+                    row.style.backgrou ndColor = '#ecf5ff';
+                });
+
+                row.addEventListener('mouseleave', () => {
+                    row.style.backgroundColor = 'white';
+                });
+
+                dropdown.appendChild(row);
+            });
+
+            dropdown.style.display = 'block';
+        }
+
+        // Search nomenclature without changing the existing selection
         input.addEventListener('input', () => {
             const query = input.value.trim();
-            currentFocus = -1; // Сбрасываем фокус при изменении текста
+            const requestNumber = ++searchRequestNumber;
 
             if (query.length < 2) {
                 dropdown.style.display = 'none';
+                dropdown.innerHTML = '';
                 return;
             }
 
             fetch('/api/nomenclatures/search?term=' + encodeURIComponent(query))
-                .then(res => res.json())
-                .then(data => {
-                    dropdown.innerHTML = '';
-                    if (!data || data.length === 0) {
-                        dropdown.style.display = 'none';
-                        return;
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Search request failed');
                     }
+                    return response.json();
+                })
+                .then(data => {
+                    // Ignore an older response if the user has already typed more
+                    if (requestNumber !== searchRequestNumber) return;
 
-                    data.forEach((item, index) => {
-                        const row = document.createElement('div');
-                        row.innerText = item.name;
-                        row.style.padding = '10px 12px';
-                        row.style.cursor = 'pointer';
-                        row.style.fontSize = '13px';
-                        row.style.borderBottom = '1px solid #f2f6fc';
-                        row.style.color = '#303133';
-                        row.className = 'suggestion-item'; // Класс для поиска элементов
+                    displaySuggestions(data);
+                })
+                .catch(error => {
+                    if (requestNumber !== searchRequestNumber) return;
 
-                        row.onmouseenter = () => {
-                            removeActive(dropdown.querySelectorAll('.suggestion-item'));
-                            currentFocus = index;
-                            addActive(row);
-                        };
-
-                        row.onclick = () => {
-                            input.value = item.name;
-                            dropdown.style.display = 'none';
-                            if (form) form.submit();
-                        };
-                        dropdown.appendChild(row);
-                    });
-                    dropdown.style.display = 'block';
+                    console.error('Ошибка поиска номенклатуры:', error);
+                    dropdown.style.display = 'none';
                 });
         });
 
-        // Обработка нажатий клавиш клавиатуры
-        input.addEventListener('keydown', (e) => {
-            let items = dropdown.querySelectorAll('.suggestion-item');
-            if (!items.length) return;
-
-            if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                currentFocus++;
-                setActive(items);
-            } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                currentFocus--;
-                setActive(items);
-            } else if (e.key === 'Enter') {
-                if (currentFocus > -1 && items[currentFocus]) {
-                    e.preventDefault(); // Блокируем стандартную отправку пустой формы
-                    items[currentFocus].click(); // Имитируем клик по выбранному пункту
-                }
+        // Enter applies the complete selection
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                dropdown.style.display = 'none';
+                form.requestSubmit();
+            } else if (event.key === 'Escape') {
+                dropdown.style.display = 'none';
             }
         });
 
-        function setActive(items) {
-            if (!items) return false;
-            removeActive(items);
-            if (currentFocus >= items.length) currentFocus = 0;
-            if (currentFocus < 0) currentFocus = items.length - 1;
-
-            addActive(items[currentFocus]);
-            // Автоматический скролл к элементу, если он выходит за рамки видимости
-            items[currentFocus].scrollIntoView({ block: 'nearest' });
-        }
-
-        function addActive(element) {
-            if (!element) return;
-            element.style.backgroundColor = '#ecf5ff';
-        }
-
-        function removeActive(items) {
-            items.forEach(item => item.style.backgroundColor = 'transparent');
-        }
-
-        document.addEventListener('click', (e) => {
-            if (e.target !== input) dropdown.style.display = 'none';
+        // Close suggestions when clicking outside the search area
+        document.addEventListener('click', event => {
+            if (!input.contains(event.target) && !dropdown.contains(event.target)) {
+                dropdown.style.display = 'none';
+            }
         });
+
+        updateSelection();
     });
 </script>
-</div>
 </body>
 </html>

@@ -30,25 +30,76 @@ public class InvoiceController {
 
     @GetMapping("/")
     public String viewDashboard(@RequestParam(value = "searchNom", required = false) String searchNom,
+                                @RequestParam(value = "nomenclatureIds", required = false) List<Long> nomenclatureIds,
                                 @RequestParam(value = "contractorId", required = false) Long contractorId,
                                 @RequestParam(value = "startDate", required = false) String startDateStr,
                                 @RequestParam(value = "endDate", required = false) String endDateStr,
                                 Model model) {
 
-        java.time.LocalDate startDate = (startDateStr != null && !startDateStr.isEmpty()) ? java.time.LocalDate.parse(startDateStr) : null;
-        java.time.LocalDate endDate = (endDateStr != null && !endDateStr.isEmpty()) ? java.time.LocalDate.parse(endDateStr) : null;
+        java.time.LocalDate startDate = (startDateStr != null && !startDateStr.isEmpty())
+                ? java.time.LocalDate.parse(startDateStr) : null;
+        java.time.LocalDate endDate = (endDateStr != null && !endDateStr.isEmpty())
+                ? java.time.LocalDate.parse(endDateStr) : null;
 
-        List<Invoice> invoices = invoiceRepository.findFilteredInvoices(searchNom, contractorId, startDate, endDate);
+        List<Invoice> invoices = invoiceRepository.findFilteredInvoices(
+                contractorId, startDate, endDate);
+
+        // If positions have been selected, show invoices containing ANY selected position
+        if (nomenclatureIds != null && !nomenclatureIds.isEmpty()) {
+            invoices = invoices.stream()
+                    .filter(invoice -> invoice.getItems().stream()
+                            .anyMatch(item -> item.getNomenclature() != null
+                                    && nomenclatureIds.contains(item.getNomenclature().getId())))
+                    .toList();
+        }
+        // Otherwise, apply the multi-word text search
+        else if (searchNom != null && !searchNom.trim().isEmpty()) {
+            String[] searchTerms = searchNom.toLowerCase(java.util.Locale.ROOT)
+                    .trim()
+                    .split("\\s+");
+
+            invoices = invoices.stream()
+                    .filter(invoice -> invoice.getItems().stream()
+                            .anyMatch(item -> {
+                                if (item.getNomenclature() == null
+                                        || item.getNomenclature().getName() == null) {
+                                    return false;
+                                }
+
+                                String name = item.getNomenclature().getName()
+                                        .toLowerCase(java.util.Locale.ROOT);
+
+                                return java.util.Arrays.stream(searchTerms)
+                                        .allMatch(name::contains);
+                            }))
+                    .toList();
+        }
 
         java.math.BigDecimal totalFilteredSum = invoices.stream()
-                .map(inv -> inv.calculateInvoiceTotal() != null ? inv.calculateInvoiceTotal() : java.math.BigDecimal.ZERO)
+                .map(inv -> inv.calculateInvoiceTotal() != null
+                        ? inv.calculateInvoiceTotal()
+                        : java.math.BigDecimal.ZERO)
                 .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
 
         model.addAttribute("invoices", invoices);
         model.addAttribute("totalFilteredSum", totalFilteredSum);
         model.addAttribute("currentSearchNom", searchNom);
+        model.addAttribute("currentNomenclatureIds", nomenclatureIds);
+        List<Map<String, Object>> selectedNomenclatureData =
+                (nomenclatureIds == null
+                        ? List.<Nomenclature>of()
+                        : nomenclatureRepository.findAllById(nomenclatureIds))
+                        .stream()
+                        .map(n -> {
+                            Map<String, Object> item = new HashMap<>();
+                            item.put("id", n.getId());
+                            item.put("name", n.getName());
+                            return item;
+                        })
+                        .toList();
+        model.addAttribute("selectedNomenclatures", selectedNomenclatureData);
         model.addAttribute("currentContractorId", contractorId);
-        model.addAttribute("currentStartDate", startDateStr); // Возвращаем строку для HTML input
+        model.addAttribute("currentStartDate", startDateStr);
         model.addAttribute("currentEndDate", endDateStr);
         model.addAttribute("contractors", contractorRepository.findAll());
         model.addAttribute("organizations", organizationRepository.findAll());
@@ -64,15 +115,26 @@ public class InvoiceController {
             return java.util.Collections.emptyList();
         }
 
+        String[] searchTerms = term.toLowerCase().trim().split("\\s+");
+
         return nomenclatureRepository.findAll().stream()
-                .filter(n -> n.getName() != null && n.getName().toLowerCase().contains(term.toLowerCase()))
+                .filter(n -> {
+                    if (n.getName() == null) {
+                        return false;
+                    }
+
+                    String name = n.getName().toLowerCase();
+
+                    return java.util.Arrays.stream(searchTerms)
+                            .allMatch(name::contains);
+                })
                 .map(n -> {
                     Map<String, Object> map = new HashMap<>();
                     map.put("id", n.getId());
                     map.put("name", n.getName());
                     return map;
                 })
-                .toList(); // Метод соберет совпадения и вернет JSON-массив для JavaScript
+                .toList();
     }
 
     @GetMapping("/invoice/new")

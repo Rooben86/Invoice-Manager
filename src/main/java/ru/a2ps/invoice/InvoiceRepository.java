@@ -11,14 +11,13 @@ import java.util.List;
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     @Query("SELECT DISTINCT i FROM Invoice i " +
-            "LEFT JOIN i.items ii " +
-            "WHERE (:searchNom IS NULL OR :searchNom = '' OR LOWER(ii.nomenclature.name) LIKE LOWER(CONCAT('%', :searchNom, '%'))) " +
-            "AND (:contractorId IS NULL OR i.contractor.id = :contractorId) " +
+            "LEFT JOIN FETCH i.items ii " +
+            "LEFT JOIN FETCH ii.nomenclature " +
+            "WHERE (:contractorId IS NULL OR i.contractor.id = :contractorId) " +
             "AND (cast(:startDate as localdate) IS NULL OR i.shipmentDate >= :startDate) " +
             "AND (cast(:endDate as localdate) IS NULL OR i.shipmentDate <= :endDate) " +
             "ORDER BY i.issueDate DESC, i.invoiceNumber DESC")
-    List<Invoice> findFilteredInvoices(@Param("searchNom") String searchNom,
-                                       @Param("contractorId") Long contractorId,
+    List<Invoice> findFilteredInvoices(@Param("contractorId") Long contractorId,
                                        @Param("startDate") LocalDate startDate,
                                        @Param("endDate") LocalDate endDate);
 }
