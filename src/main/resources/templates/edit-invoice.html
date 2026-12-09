@@ -6,7 +6,7 @@
     <style>
         body { font-family: 'Segoe UI', Helvetica, Arial, sans-serif; background-color: #f2f5f8; margin: 0; padding: 0; color: #333; font-size: 13px; }
         .navbar-ms { background-color: #2c3e50; height: 45px; display: flex; align-items: center; padding: 0 20px; color: white; }
-        .form-container { background: white; margin: 20px auto; padding: 25px; border-radius: 4px; border: 1px solid #dcdfe6; max-width: 1000px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+        .form-container { background: white; margin: 20px auto; padding: 25px; border-radius: 4px; border: 1px solid #dcdfe6; max-width: 1200px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
         h2 { margin-top: 0; margin-bottom: 20px; font-size: 20px; font-weight: 600; color: #1f2d3d; border-bottom: 1px solid #ebeef5; padding-bottom: 10px; }
         .form-row { display: flex; gap: 20px; margin-bottom: 15px; }
         .form-group { display: flex; flex-direction: column; position: relative; width: 100%; }
@@ -100,26 +100,30 @@
         <table id="itemsTable">
             <thead>
             <tr>
-                <th style="width: 5%;">#</th>
-                <th style="width: 50%;">Товар / Услуга</th>
-                <th style="width: 13%;">Количество</th>
-                <th style="width: 13%;">Цена с НДС 22%</th>
-                <th style="width: 14%;">Сумма</th>
-                <th style="width: 5%;">Удалить</th>
+                <th style="width: 3%; text-align: center;">#</th>
+                <th style="width: 52%;">Товар / Услуга</th>
+                <th style="width: 6%; text-align: center;">Единица</th>
+                <th style="width: 12%;">Количество</th>
+                <th style="width: 11%;">Цена с НДС 22%</th>
+                <th style="width: 12%; text-align: center;">Сумма</th>
+                <th style="width: 4%;">Удалить</th>
             </tr>
             </thead>
             <tbody>
             <tr th:each="item : ${invoice.items}" class="item-row">
-                <td class="row-number" style="vertical-align: middle; font-weight: bold; color: #909399; white-space: nowrap;">
-                    <span class="grab-handle">⋮⋮</span><span class="num-text"></span>
+                <td class="row-number" style="position: relative; vertical-align: middle; font-weight: bold; color: #909399; white-space: nowrap; text-align: center;">
+                    <span class="grab-handle" style="position: absolute; left: 0; top: 50%; transform: translateY(-50%);">⋮⋮</span>
+                    <span class="num-text"></span>
                 </td>
-
                 <td>
                     <div style="position: relative;">
                         <input type="text" class="row-search" th:value="${item.nomenclature != null} ? ${item.nomenclature.name} : 'Товар не выбран'" placeholder="Начните вводить название товара..." autocomplete="off" required style="width:100%;" />
                         <input type="hidden" name="nomenclatureIds" th:value="${item.nomenclature != null} ? ${item.nomenclature.id} : ''" />
                         <div class="dropdown-options nominal-drop"></div>
                     </div>
+                </td>
+                <td style="text-align: center; white-space: nowrap; color: #606266;">
+                    <span th:text="${item.nomenclature != null} ? ${item.nomenclature.unit} : ''"></span>
                 </td>
                 <td><input type="number" step="0.001" name="quantities" th:value="${item.quantity != null} ? ${item.quantity} : '1'" class="form-control" required style="width:100%;" oninput="calculateLiveTotals()" /></td>
                 <td><input type="number" step="0.01" name="prices" th:value="${item.price != null} ? ${item.price} : '0.00'" class="form-control" required style="width:100%;" oninput="calculateLiveTotals()" /></td>
@@ -281,6 +285,7 @@
           <div class="dropdown-options rounded nominal-drop"></div>
         </div>
       </td>
+      <td class="row-unit" style="text-align: center; white-space: nowrap; color: #606266;"></td>
       <td><input type="number" step="0.001" name="quantities" value="1" class="form-control" required style="width:100%;" oninput="calculateLiveTotals()" /></td>
       <td><input type="number" step="0.01" name="prices" value="0.00" class="form-control" required style="width:100%;" oninput="calculateLiveTotals()" /></td>
       <!-- ДОБАВЛЯЕМ СЮДА ЯЧЕЙКУ СУММЫ ДЛЯ НОВОЙ СТРОКИ -->
@@ -416,6 +421,7 @@
                             input.value = opt.text;
                             input.nextElementSibling.value = opt.value;
                             input.closest("tr").querySelector("input[name='prices']").value = parseFloat(opt.dataset.price).toFixed(2);
+                            input.closest("tr").querySelector(".row-unit").textContent = opt.dataset.unit || "";
                             dropdown.style.display = "none";
                             calculateLiveTotals();
                         };
@@ -533,7 +539,10 @@
         }).then(res => res.json()).then(data => {
             if(data.status === 'success') {
                 const newOpt = document.createElement("option"); newOpt.value = data.id; newOpt.text = data.name; newOpt.dataset.unit = data.unit; newOpt.dataset.price = "0.00"; document.getElementById("backupNomenclatures").appendChild(newOpt);
-                if (activeNomTargetInput) { activeNomTargetInput.value = data.name; activeNomTargetInput.nextElementSibling.value = data.id; activeNomTargetInput.closest("tr").querySelector("input[name='prices']").value = "0.00"; }
+                if (activeNomTargetInput) { activeNomTargetInput.value = data.name;
+                    activeNomTargetInput.nextElementSibling.value = data.id;
+                    activeNomTargetInput.closest("tr").querySelector("input[name='prices']").value = "0.00";
+                    activeNomTargetInput.closest("tr").querySelector(".row-unit").textContent = data.unit || "";}
                 closeModal('nomenclatureModal'); select.value = "шт"; document.getElementById("customUnitWrapper").style.display = "none"; document.getElementById("modalCustomUnit").value = ""; calculateLiveTotals();
             }
         });
