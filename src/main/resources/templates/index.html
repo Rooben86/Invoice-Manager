@@ -111,7 +111,7 @@
 <!-- Панель действий -->
 <div class="action-bar">
     <h2 class="page-title">Счета покупателям</h2>
-    <a th:href="@{/invoice/new}" class="btn btn-primary">+ Счет</a>
+    <a th:href="@{/invoice/new(returnUrl=${currentReturnUrl})}" class="btn btn-primary">+ Счет</a>
     <button class="btn" onclick="window.location.reload()">Обновить</button>
 </div>
 
@@ -216,7 +216,8 @@
         <!-- Строки счетов генерируются из базы данных PostgreSQL -->
         <tr th:each="inv : ${invoices}" class="invoice-row">
             <td>
-                <a th:href="@{'/invoice/edit/' + ${inv.id}}" th:text="${inv.invoiceNumber}"
+                <a th:href="@{/invoice/edit/{id}(id=${inv.id}, returnUrl=${currentReturnUrl})}"
+                   th:text="${inv.invoiceNumber}"
                    style="color: #007bff; text-decoration: none; font-weight: 600;"></a>
             </td>
             <!-- Форматируем LocalDateTime в стандартный понятный вид -->

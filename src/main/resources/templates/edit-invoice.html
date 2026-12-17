@@ -146,7 +146,7 @@
         </div>
 
         <div class="btn-group">
-            <a th:href="@{/}" class="btn btn-secondary">Закрыть</a>
+            <a th:href="${returnUrl}" class="btn btn-secondary">Закрыть</a>
             <div>
                 <a th:href="@{/invoice/export/pdf/{id}(id=${invoice.id})}" target="_blank" class="btn" style="background-color: #dc3545; color: white; border-color: #dc3545;">Скачать PDF</a>
                 <button type="submit" class="btn btn-primary" style="margin-left: 10px;">Сохранить изменения</button>
@@ -396,37 +396,40 @@
         }
     }
 
+
     function bindNomenclatureEvents() {
         document.querySelectorAll(".row-search").forEach(input => {
             if (input.dataset.bound) return;
             input.dataset.bound = "true";
 
             const dropdown = input.nextElementSibling.nextElementSibling;
-            let currentFocus = -1; // Локальный фокус строго привязан к текущему инпуту
+            let currentFocus = -1;
 
             input.addEventListener("input", () => {
-                currentFocus = -1; // Сбрасываем фокус при изменении текста
-                const val = input.value.toLowerCase();
+                currentFocus = -1;
+
+                const searchTerms = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
                 dropdown.innerHTML = "";
 
                 document.querySelectorAll("#backupNomenclatures option").forEach(opt => {
-                    if (opt.text.toLowerCase().includes(val)) {
+                    const optionName = opt.text.toLowerCase();
+
+                    if (searchTerms.every(term => optionName.includes(term))) {
                         const div = document.createElement("div");
                         div.innerText = `${opt.text} (${opt.dataset.unit})`;
-
-                        // НАШ КЛАСС: для навигации стрелками
                         div.className = "nomenclature-item-row";
 
                         div.onclick = () => {
                             input.value = opt.text;
                             input.nextElementSibling.value = opt.value;
-                            input.closest("tr").querySelector("input[name='prices']").value = parseFloat(opt.dataset.price).toFixed(2);
-                            input.closest("tr").querySelector(".row-unit").textContent = opt.dataset.unit || "";
+                            input.closest("tr").querySelector("input[name='prices']").value =
+                                parseFloat(opt.dataset.price).toFixed(2);
+                            input.closest("tr").querySelector(".row-unit").textContent =
+                                opt.dataset.unit || "";
                             dropdown.style.display = "none";
                             calculateLiveTotals();
                         };
 
-                        // Синхронизация мыши с клавиатурой
                         div.onmouseenter = () => {
                             resetNomFocus(dropdown.querySelectorAll(".nomenclature-item-row"));
                             div.style.backgroundColor = "#ecf5ff";
@@ -436,9 +439,9 @@
                     }
                 });
 
-                if (val.trim() !== "") {
+                if (input.value.trim() !== "") {
                     const addDiv = document.createElement("div");
-                    addDiv.className = "quick-add-opt nomenclature-item-row"; // Тоже даем класс
+                    addDiv.className = "quick-add-opt nomenclature-item-row";
                     addDiv.innerText = `+ Создать номенклатуру: "${input.value}"`;
 
                     addDiv.onclick = () => {
@@ -459,7 +462,6 @@
                 dropdown.style.display = dropdown.children.length ? "block" : "none";
             });
 
-            // Перехват кнопок клавиатуры строго для текущей строки товара
             input.addEventListener("keydown", (e) => {
                 let items = dropdown.querySelectorAll(".nomenclature-item-row");
                 if (!items.length) return;
@@ -474,8 +476,8 @@
                     setNomActive(items);
                 } else if (e.key === "Enter") {
                     if (currentFocus > -1 && items[currentFocus]) {
-                        e.preventDefault(); // Блокируем отправку формы по Enter
-                        items[currentFocus].click(); // Выполняем оригинальный div.onclick
+                        e.preventDefault();
+                        items[currentFocus].click();
                     }
                 }
             });
@@ -486,7 +488,6 @@
                 if (currentFocus < 0) currentFocus = items.length - 1;
 
                 items[currentFocus].style.backgroundColor = "#ecf5ff";
-                // Скроллим выпадающее окно к выбранной позиции, если она скрылась из виду
                 items[currentFocus].scrollIntoView({ block: "nearest" });
             }
 

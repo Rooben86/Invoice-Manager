@@ -121,7 +121,7 @@
     </div>
 
     <div class="btn-group">
-      <a th:href="@{/}" class="btn btn-secondary">Отмена</a>
+      <a th:href="${returnUrl}" class="btn btn-secondary">Отмена</a>
       <button type="submit" class="btn btn-success">Сохранить счет</button>
     </div>
   </form>
@@ -378,105 +378,107 @@
     }
   }
 
-  function bindNomenclatureEvents() {
-    document.querySelectorAll(".row-search").forEach(input => {
-      if (input.dataset.bound) return;
-      input.dataset.bound = "true";
 
-      const dropdown = input.nextElementSibling.nextElementSibling;
-      let currentFocus = -1; // Локальный фокус строго привязан к текущему инпуту
+    function bindNomenclatureEvents() {
+        document.querySelectorAll(".row-search").forEach(input => {
+            if (input.dataset.bound) return;
+            input.dataset.bound = "true";
 
-      input.addEventListener("input", () => {
-        currentFocus = -1; // Сбрасываем фокус при изменении текста
-        const val = input.value.toLowerCase();
-        dropdown.innerHTML = "";
+            const dropdown = input.nextElementSibling.nextElementSibling;
+            let currentFocus = -1;
 
-        document.querySelectorAll("#backupNomenclatures option").forEach(opt => {
-          if (opt.text.toLowerCase().includes(val)) {
-            const div = document.createElement("div");
-            div.innerText = `${opt.text} (${opt.dataset.unit})`;
+            input.addEventListener("input", () => {
+                currentFocus = -1;
 
-            // НАШ КЛАСС: для навигации стрелками
-            div.className = "nomenclature-item-row";
+                const searchTerms = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+                dropdown.innerHTML = "";
 
-            div.onclick = () => {
-              input.value = opt.text;
-              input.nextElementSibling.value = opt.value;
-              input.closest("tr").querySelector("input[name='prices']").value = parseFloat(opt.dataset.price).toFixed(2);
-              input.closest("tr").querySelector(".row-unit").textContent = opt.dataset.unit || "";
-              dropdown.style.display = "none";
-              calculateLiveTotals();
-            };
+                document.querySelectorAll("#backupNomenclatures option").forEach(opt => {
+                    const optionName = opt.text.toLowerCase();
 
-            // Синхронизация мыши с клавиатурой
-            div.onmouseenter = () => {
-              resetNomFocus(dropdown.querySelectorAll(".nomenclature-item-row"));
-              div.style.backgroundColor = "#ecf5ff";
-            };
+                    if (searchTerms.every(term => optionName.includes(term))) {
+                        const div = document.createElement("div");
+                        div.innerText = `${opt.text} (${opt.dataset.unit})`;
+                        div.className = "nomenclature-item-row";
 
-            dropdown.appendChild(div);
-          }
+                        div.onclick = () => {
+                            input.value = opt.text;
+                            input.nextElementSibling.value = opt.value;
+                            input.closest("tr").querySelector("input[name='prices']").value =
+                                parseFloat(opt.dataset.price).toFixed(2);
+                            input.closest("tr").querySelector(".row-unit").textContent =
+                                opt.dataset.unit || "";
+                            dropdown.style.display = "none";
+                            calculateLiveTotals();
+                        };
+
+                        div.onmouseenter = () => {
+                            resetNomFocus(dropdown.querySelectorAll(".nomenclature-item-row"));
+                            div.style.backgroundColor = "#ecf5ff";
+                        };
+
+                        dropdown.appendChild(div);
+                    }
+                });
+
+                if (input.value.trim() !== "") {
+                    const addDiv = document.createElement("div");
+                    addDiv.className = "quick-add-opt nomenclature-item-row";
+                    addDiv.innerText = `+ Создать номенклатуру: "${input.value}"`;
+
+                    addDiv.onclick = () => {
+                        activeNomTargetInput = input;
+                        document.getElementById("modalNomName").value = input.value;
+                        document.getElementById("nomenclatureModal").style.display = "flex";
+                        dropdown.style.display = "none";
+                    };
+
+                    addDiv.onmouseenter = () => {
+                        resetNomFocus(dropdown.querySelectorAll(".nomenclature-item-row"));
+                        addDiv.style.backgroundColor = "#ecf5ff";
+                    };
+
+                    dropdown.appendChild(addDiv);
+                }
+
+                dropdown.style.display = dropdown.children.length ? "block" : "none";
+            });
+
+            input.addEventListener("keydown", (e) => {
+                let items = dropdown.querySelectorAll(".nomenclature-item-row");
+                if (!items.length) return;
+
+                if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    currentFocus++;
+                    setNomActive(items);
+                } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    currentFocus--;
+                    setNomActive(items);
+                } else if (e.key === "Enter") {
+                    if (currentFocus > -1 && items[currentFocus]) {
+                        e.preventDefault();
+                        items[currentFocus].click();
+                    }
+                }
+            });
+
+            function setNomActive(items) {
+                resetNomFocus(items);
+                if (currentFocus >= items.length) currentFocus = 0;
+                if (currentFocus < 0) currentFocus = items.length - 1;
+
+                items[currentFocus].style.backgroundColor = "#ecf5ff";
+                items[currentFocus].scrollIntoView({ block: "nearest" });
+            }
+
+            function resetNomFocus(items) {
+                items.forEach(item => item.style.backgroundColor = "transparent");
+            }
         });
+    }
 
-        if (val.trim() !== "") {
-          const addDiv = document.createElement("div");
-          addDiv.className = "quick-add-opt nomenclature-item-row"; // Тоже даем класс
-          addDiv.innerText = `+ Создать номенклатуру: "${input.value}"`;
-
-          addDiv.onclick = () => {
-            activeNomTargetInput = input;
-            document.getElementById("modalNomName").value = input.value;
-            document.getElementById("nomenclatureModal").style.display = "flex";
-            dropdown.style.display = "none";
-          };
-
-          addDiv.onmouseenter = () => {
-            resetNomFocus(dropdown.querySelectorAll(".nomenclature-item-row"));
-            addDiv.style.backgroundColor = "#ecf5ff";
-          };
-
-          dropdown.appendChild(addDiv);
-        }
-
-        dropdown.style.display = dropdown.children.length ? "block" : "none";
-      });
-
-      // Перехват кнопок клавиатуры строго для текущей строки товара
-      input.addEventListener("keydown", (e) => {
-        let items = dropdown.querySelectorAll(".nomenclature-item-row");
-        if (!items.length) return;
-
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          currentFocus++;
-          setNomActive(items);
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          currentFocus--;
-          setNomActive(items);
-        } else if (e.key === "Enter") {
-          if (currentFocus > -1 && items[currentFocus]) {
-            e.preventDefault(); // Блокируем отправку формы по Enter
-            items[currentFocus].click(); // Выполняем оригинальный div.onclick
-          }
-        }
-      });
-
-      function setNomActive(items) {
-        resetNomFocus(items);
-        if (currentFocus >= items.length) currentFocus = 0;
-        if (currentFocus < 0) currentFocus = items.length - 1;
-
-        items[currentFocus].style.backgroundColor = "#ecf5ff";
-        // Скроллим выпадающее окно к выбранной позиции, если она скрылась из виду
-        items[currentFocus].scrollIntoView({ block: "nearest" });
-      }
-
-      function resetNomFocus(items) {
-        items.forEach(item => item.style.backgroundColor = "transparent");
-      }
-    });
-  }
 
   document.addEventListener("click", (e) => { if (!e.target.classList.contains("row-search")) document.querySelectorAll(".nominal-drop").forEach(d => d.style.display = "none"); });
   function toggleCustomUnit(s) { document.getElementById("customUnitWrapper").style.display = s.value === "CUSTOM" ? "block" : "none"; }

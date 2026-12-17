@@ -1,5 +1,6 @@
 package ru.a2ps.invoice;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -34,6 +35,7 @@ public class InvoiceController {
                                 @RequestParam(value = "contractorId", required = false) Long contractorId,
                                 @RequestParam(value = "startDate", required = false) String startDateStr,
                                 @RequestParam(value = "endDate", required = false) String endDateStr,
+                                HttpServletRequest request,
                                 Model model) {
 
         java.time.LocalDate startDate = (startDateStr != null && !startDateStr.isEmpty())
@@ -104,6 +106,14 @@ public class InvoiceController {
         model.addAttribute("contractors", contractorRepository.findAll());
         model.addAttribute("organizations", organizationRepository.findAll());
 
+        String currentReturnUrl = request.getRequestURI();
+
+        if (request.getQueryString() != null) {
+            currentReturnUrl += "?" + request.getQueryString();
+        }
+
+        model.addAttribute("currentReturnUrl", currentReturnUrl);
+
         return "index";
     }
 
@@ -137,8 +147,12 @@ public class InvoiceController {
                 .toList();
     }
 
+
     @GetMapping("/invoice/new")
-    public String showCreateInvoiceForm(Model model) {
+    public String showCreateInvoiceForm(
+            @RequestParam(value = "returnUrl", required = false) String returnUrl,
+            Model model) {
+
         long nextId = invoiceRepository.count() + 1;
         String nextInvoiceNumber = String.format("СЧ-%04d", nextId);
 
@@ -146,6 +160,16 @@ public class InvoiceController {
         model.addAttribute("organizations", organizationRepository.findAll());
         model.addAttribute("contractors", contractorRepository.findAll());
         model.addAttribute("nomenclatures", nomenclatureRepository.findAll());
+
+        String safeReturnUrl = (returnUrl != null
+                && returnUrl.startsWith("/")
+                && !returnUrl.startsWith("//")
+                && !returnUrl.contains("\\"))
+                ? returnUrl
+                : "/";
+
+        model.addAttribute("returnUrl", safeReturnUrl);
+
         return "create-invoice";
     }
 
@@ -183,14 +207,28 @@ public class InvoiceController {
         return "redirect:/invoice/edit/" + savedInvoice.getId();
     }
 
+
     @GetMapping("/invoice/edit/{id}")
-    public String showEditInvoiceForm(@PathVariable Long id, Model model) {
+    public String showEditInvoiceForm(
+            @PathVariable Long id,
+            @RequestParam(value = "returnUrl", required = false) String returnUrl,
+            Model model) {
         try {
             Invoice invoice = invoiceRepository.findById(id).orElseThrow();
             model.addAttribute("invoice", invoice);
             model.addAttribute("organizations", organizationRepository.findAll());
             model.addAttribute("contractors", contractorRepository.findAll());
             model.addAttribute("nomenclatures", nomenclatureRepository.findAll());
+
+            String safeReturnUrl = (returnUrl != null
+                    && returnUrl.startsWith("/")
+                    && !returnUrl.startsWith("//")
+                    && !returnUrl.contains("\\"))
+                    ? returnUrl
+                    : "/";
+
+            model.addAttribute("returnUrl", safeReturnUrl);
+
             return "edit-invoice";
         } catch (Exception e) {
             System.err.println("❌ Ошибка при открытии страницы редактирования счета:");
@@ -198,6 +236,7 @@ public class InvoiceController {
             return "redirect:/";
         }
     }
+
 
     @PostMapping("/invoice/update-saved")
     public String updateExistingInvoice(@RequestParam Long invoiceId,
