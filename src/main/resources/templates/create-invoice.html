@@ -111,6 +111,7 @@
     </table>
 
     <div class="totals-box">
+      <div id="totalQuantity" style="text-align: left;">Кол-во: 0</div>
       <div><strong>Итого к оплате (с НДС):</strong> <span id="liveGrandTotal">0.00 руб.</span></div>
       <div style="font-size: 12px; color: #909399; margin-top: 5px;">В том числе НДС (22%): <span id="liveVatTotal">0.00 руб.</span></div>
     </div>
@@ -213,44 +214,40 @@
   }
 
 
-  function calculateLiveTotals() {
-    let grandTotal = 0;
-    let vatTotalCents = 0;
+    function calculateLiveTotals() {
+      let grandTotal = 0;
+      let vatTotalCents = 0;
+      let totalQuantity = 0;
 
-    document.querySelectorAll(".item-row").forEach(row => {
-      // Находим инпуты количества и цены внутри текущей строки
-      const qtyInput = row.querySelector("input[name='quantities']");
-      const priceInput = row.querySelector("input[name='prices']");
-      const rowTotalSpan = row.querySelector(".row-total span");
+      document.querySelectorAll(".item-row").forEach(row => {
+          const qtyInput = row.querySelector("input[name='quantities']");
+          const priceInput = row.querySelector("input[name='prices']");
+          const rowTotalSpan = row.querySelector(".row-total span");
 
-      if (qtyInput && priceInput) {
-        let qty = parseFloat(qtyInput.value.replace(',', '.')) || 0;
-        let price = parseFloat(priceInput.value.replace(',', '.')) || 0;
-        let rowSum = qty * price;
+          if (qtyInput && priceInput) {
+              const qty = parseFloat(qtyInput.value.replace(',', '.')) || 0;
+              const price = parseFloat(priceInput.value.replace(',', '.')) || 0;
+              const rowSum = qty * price;
 
-        // Округляем сумму позиции до копеек
-        const roundedRowSum = Math.round(rowSum * 100) / 100;
+              // Sum quantities regardless of their units of measurement.
+              totalQuantity += qty;
 
-        // НДС 22% внутри суммы: округляем НДС каждой позиции до копеек
-        vatTotalCents += Math.round((roundedRowSum * 22 / 122) * 100);
+              // Keep the existing line-level VAT rounding logic unchanged.
+              const roundedRowSum = Math.round(rowSum * 100) / 100;
+              vatTotalCents += Math.round((roundedRowSum * 22 / 122) * 100);
+              grandTotal += rowSum;
 
-        // Накапливаем общий итог по счету
-        grandTotal += rowSum;
+              if (rowTotalSpan) {
+                  rowTotalSpan.innerText = rowSum.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " руб.";
+              }
+          }
+      });
 
-        // Мгновенно обновляем сумму строки на экране
-        if (rowTotalSpan) {
-          rowTotalSpan.innerText = rowSum.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " руб.";
-        }
-      }
-    });
-
-    // Пересчет общего итога внизу счета
-    let vatTotal = vatTotalCents / 100;
-
-    document.getElementById("liveGrandTotal").innerText = grandTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " руб.";
-    document.getElementById("liveVatTotal").innerText = vatTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " руб.";
+      const vatTotal = vatTotalCents / 100;
+      document.getElementById("liveGrandTotal").innerText = grandTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " руб.";
+      document.getElementById("liveVatTotal").innerText = vatTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " руб.";
+      document.getElementById("totalQuantity").innerText = "Кол-во: " + Number(totalQuantity.toFixed(3)).toLocaleString("ru-RU");
   }
-
   function addNewRow() {
     const row = document.createElement("tr");
     row.className = "item-row";
