@@ -248,6 +248,7 @@ public class InvoiceController {
                                         @RequestParam(value = "nomenclatureIds", required = false) java.util.List<Long> nomenclatureIds,
                                         @RequestParam(value = "quantities", required = false) java.util.List<java.math.BigDecimal> quantities,
                                         @RequestParam(value = "prices", required = false) java.util.List<java.math.BigDecimal> prices,
+                                        @RequestParam(value = "returnUrl", required = false) String returnUrl,
                                         Model model) {
         Invoice invoice = invoiceRepository.findById(invoiceId).orElseThrow();
         invoice.setInvoiceNumber(invoiceNumber);
@@ -274,6 +275,14 @@ public class InvoiceController {
         model.addAttribute("contractors", contractorRepository.findAll());
         model.addAttribute("nomenclatures", nomenclatureRepository.findAll());
         model.addAttribute("successMessage", "Изменения успешно сохранены! Вы можете скачать файлы.");
+        String safeReturnUrl = (returnUrl != null
+                && returnUrl.startsWith("/")
+                && !returnUrl.startsWith("//")
+                && !returnUrl.contains("\\"))
+                ? returnUrl
+                : "/";
+
+        model.addAttribute("returnUrl", safeReturnUrl);
         return "edit-invoice";
     }
 
