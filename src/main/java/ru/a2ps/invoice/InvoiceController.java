@@ -8,6 +8,13 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 
 @Controller
 public class InvoiceController {
@@ -18,15 +25,24 @@ public class InvoiceController {
     private final ContractorRepository contractorRepository;
     private final NomenclatureRepository nomenclatureRepository;
     private final InvoiceRepository invoiceRepository;
+    private final InvoiceAttachmentRepository attachmentRepository;
+    private final AttachmentStorageService attachmentStorageService;
+    private final AttachmentFileValidator attachmentFileValidator;
 
     public InvoiceController(MyOrganizationRepository organizationRepository,
                              ContractorRepository contractorRepository,
                              NomenclatureRepository nomenclatureRepository,
-                             InvoiceRepository invoiceRepository) {
+                             InvoiceRepository invoiceRepository,
+                             InvoiceAttachmentRepository attachmentRepository,
+                             AttachmentStorageService attachmentStorageService,
+                             AttachmentFileValidator attachmentFileValidator) {
         this.organizationRepository = organizationRepository;
         this.contractorRepository = contractorRepository;
         this.nomenclatureRepository = nomenclatureRepository;
         this.invoiceRepository = invoiceRepository;
+        this.attachmentRepository = attachmentRepository;
+        this.attachmentStorageService = attachmentStorageService;
+        this.attachmentFileValidator = attachmentFileValidator;
     }
 
     @GetMapping("/")
@@ -215,6 +231,7 @@ public class InvoiceController {
             Model model) {
         try {
             Invoice invoice = invoiceRepository.findById(id).orElseThrow();
+            model.addAttribute("attachments", attachmentRepository.findByInvoiceIdOrderByUploadedAtDesc(id));
             model.addAttribute("invoice", invoice);
             model.addAttribute("organizations", organizationRepository.findAll());
             model.addAttribute("contractors", contractorRepository.findAll());
@@ -270,6 +287,7 @@ public class InvoiceController {
         }
         Invoice savedInvoice = invoiceRepository.save(invoice);
 
+        model.addAttribute("attachments", attachmentRepository.findByInvoiceIdOrderByUploadedAtDesc(invoiceId));
         model.addAttribute("invoice", savedInvoice);
         model.addAttribute("organizations", organizationRepository.findAll());
         model.addAttribute("contractors", contractorRepository.findAll());
@@ -284,6 +302,176 @@ public class InvoiceController {
 
         model.addAttribute("returnUrl", safeReturnUrl);
         return "edit-invoice";
+    }
+
+    @PostMapping("/invoice/attachments/upload")
+    public String uploadAttachment(
+            @RequestParam Long invoiceId,
+            @RequestParam("file") MultipartFile file) throws IOException {
+
+        Invoice invoice = invoiceRepository.findById(invoiceId).orElseThrow();
+
+        if (file == null || file.isEmpty()) {
+            return "redirect:/invoice/edit/" + invoiceId;
+        }
+
+        if (file.getSize() > 20 * 1024 * 1024) {
+            throw new IllegalArgumentException("File exceeds the 20 MB limit.");
+        }
+
+        String contentType = file.getContentType();
+
+        List<String> allowedTypes = List.of(
+                "application/pdf",
+                "image/jpeg",
+                "image/png",
+                "image/gif",
+                "image/webp",
+                "application/vnd.ms-excel",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        );
+
+        if (contentType == null || !allowedTypes.contains(contentType)) {
+            throw new IllegalArgumentException("Unsupported file type.");
+        }
+
+        String originalFilename = file.getOriginalFilename();
+
+        if (originalFilename == null || originalFilename.isBlank()) {
+            throw new IllegalArgumentException("Invalid filename.");
+        }
+
+        String extension = org.springframework.util.StringUtils
+                .getFilenameExtension(originalFilename);
+
+        if (extension == null) {
+            throw new IllegalArgumentException("File extension is missing.");
+        }
+
+        extension = extension.toLowerCase(java.util.Locale.ROOT);
+
+        List<String> allowedExtensions = List.of(
+                "pdf", "xls", "xlsx",
+                "jpg", "jpeg", "png", "gif", "webp"
+        );
+
+        if (!allowedExtensions.contains(extension)) {
+            throw new IllegalArgumentException("Unsupported file extension.");
+        }
+
+        if (!attachmentFileValidator.isValid(file, extension)) {
+            throw new IllegalArgumentException(
+                    "The file content does not match its extension."
+            );
+        }
+
+        String storedFilename = attachmentStorageService.storeFile(file);
+
+        try {
+            InvoiceAttachment attachment = new InvoiceAttachment();
+            attachment.setInvoice(invoice);
+            String safeOriginalFilename = originalFilename
+                    .replace('\\', '/');
+
+            safeOriginalFilename = safeOriginalFilename.substring(
+                    safeOriginalFilename.lastIndexOf('/') + 1
+            );
+
+            safeOriginalFilename = safeOriginalFilename
+                    .replaceAll("[\\p{Cntrl}]", "")
+                    .trim();
+
+            if (safeOriginalFilename.isBlank()) {
+                throw new IllegalArgumentException("Invalid filename.");
+            }
+
+            attachment.setOriginalFilename(safeOriginalFilename);
+            attachment.setStoredFilename(storedFilename);
+            attachment.setContentType(contentType);
+            attachment.setFileSize(file.getSize());
+            attachment.setUploadedAt(java.time.LocalDateTime.now());
+
+            attachmentRepository.save(attachment);
+
+        } catch (Exception e) {
+            attachmentStorageService.deleteFile(storedFilename);
+            throw e;
+        }
+
+        return "redirect:/invoice/edit/" + invoiceId;
+    }
+
+
+    @GetMapping("/invoice/attachments/{id}")
+    public ResponseEntity<Resource> getAttachment(
+            @PathVariable Long id,
+            @RequestParam Long invoiceId,
+            @RequestParam(defaultValue = "false") boolean preview) throws IOException {
+
+        InvoiceAttachment attachment = attachmentRepository
+                .findByIdAndInvoiceId(id, invoiceId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND));
+
+        java.nio.file.Path filePath =
+                attachmentStorageService.loadFile(attachment.getStoredFilename());
+
+        Resource resource = new UrlResource(filePath.toUri());
+
+        if (!resource.exists() || !resource.isReadable()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND);
+        }
+
+        String contentType = attachment.getContentType();
+
+        boolean previewAllowed = preview && contentType != null && (
+                "application/pdf".equals(contentType)
+                        || contentType.startsWith("image/")
+        );
+
+        String disposition = previewAllowed ? "inline" : "attachment";
+
+        String safeFilename = attachment.getOriginalFilename()
+                .replace("\"", "")
+                .replace("\r", "")
+                .replace("\n", "");
+
+        return ResponseEntity.ok()
+                .contentType(contentType != null
+                        ? MediaType.parseMediaType(contentType)
+                        : MediaType.APPLICATION_OCTET_STREAM)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition
+                                .builder(disposition)
+                                .filename(
+                                        safeFilename,
+                                        java.nio.charset.StandardCharsets.UTF_8
+                                )
+                                .build()
+                                .toString()
+                )
+                .header("X-Content-Type-Options", "nosniff")
+                .body(resource);
+    }
+
+
+    @PostMapping("/invoice/attachments/{id}/delete")
+    public String deleteAttachment(
+            @PathVariable Long id,
+            @RequestParam Long invoiceId) throws IOException {
+
+        InvoiceAttachment attachment = attachmentRepository
+                .findByIdAndInvoiceId(id, invoiceId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND));
+
+        attachmentRepository.delete(attachment);
+
+        attachmentStorageService.deleteFile(attachment.getStoredFilename());
+
+        return "redirect:/invoice/edit/" + invoiceId;
     }
 
     @GetMapping("/invoice/export/pdf/{id}")

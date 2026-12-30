@@ -169,6 +169,105 @@
             </div>
         </div>
     </form>
+
+    <!-- Supplier invoice attachments -->
+    <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ebeef5;">
+
+        <h3 style="font-size: 15px; font-weight: 600; margin: 0 0 15px; color: #1f2d3d;">
+            Файлы
+        </h3>
+
+        <div th:if="${attachmentError}"
+             th:text="${attachmentError}"
+             style="margin-bottom: 15px;
+            padding: 12px 15px;
+            background: #fef0f0;
+            border: 1px solid #fde2e2;
+            border-radius: 6px;
+            color: #f56c6c;
+            font-size: 13px;">
+        </div>
+
+        <form th:action="@{/invoice/attachments/upload(invoiceId=${invoice.id})}"
+              method="POST"
+              enctype="multipart/form-data"
+              style="margin-bottom: 20px;">
+
+            <input type="hidden" name="invoiceId" th:value="${invoice.id}" />
+
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <input type="file"
+                       name="file"
+                       accept=".pdf,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.webp"
+                       onchange="if (this.files[0] && this.files[0].size > 20 * 1024 * 1024) {
+                           alert('The file is too large. Maximum allowed size is 20 MB.');
+                           this.value = '';
+                       }"
+                       required />
+
+                <button type="submit" class="btn btn-primary">
+                    Загрузить файл
+                </button>
+            </div>
+
+            <div style="font-size: 12px; color: #909399; margin-top: 8px;">
+                PDF, Excel, JPG, PNG, GIF, WebP. Максимальный размер — 20 МБ.
+            </div>
+        </form>
+
+        <div th:if="${#lists.isEmpty(attachments)}"
+             style="color: #909399; font-size: 13px;">
+            Документы пока не прикреплены.
+        </div>
+
+        <div th:unless="${#lists.isEmpty(attachments)}">
+
+            <div th:each="attachment : ${attachments}"
+                 style="display: flex; align-items: center; justify-content: space-between;
+                gap: 12px; padding: 12px 0; border-bottom: 1px solid #ebeef5;
+                flex-wrap: wrap;">
+
+                <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                    <span style="font-size: 18px;">📎</span>
+                    <span th:text="${attachment.originalFilename}"
+                          style="font-size: 13px; color: #303133; overflow-wrap: anywhere;">
+                filename.pdf
+            </span>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+
+                    <a th:href="@{/invoice/attachments/{id}(id=${attachment.id},invoiceId=${invoice.id},preview=true)}"
+                       target="_blank"
+                       th:if="${attachment.contentType == 'application/pdf'
+                       or #strings.startsWith(attachment.contentType, 'image/')}">
+                        Просмотр
+                    </a>
+
+                    <a th:href="@{/invoice/attachments/{id}(id=${attachment.id},invoiceId=${invoice.id})}">
+                        Скачать
+                    </a>
+
+                    <form th:action="@{/invoice/attachments/{id}/delete(id=${attachment.id})}"
+                          method="POST"
+                          onsubmit="return confirm('Удалить прикреплённый файл?');"
+                          style="margin: 0;">
+
+                        <input type="hidden" name="invoiceId" th:value="${invoice.id}" />
+
+                        <button type="submit"
+                                style="border: none; background: none; color: #f56c6c;
+                               cursor: pointer; padding: 4px;">
+                            Удалить
+                        </button>
+                    </form>
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
 </div>
 
 <div id="contractorModal" class="modal-overlay">
